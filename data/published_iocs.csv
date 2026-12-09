@@ -1,0 +1,38 @@
+type,indicator,source,description
+ip,45[.]8[.]157[.]185,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+ip,94[.]131[.]111[.]162,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+ip,178[.]130[.]47[.]35,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+ip,103[.]242[.]75[.]40,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+ip,2[.]58[.]14[.]254,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+ip,5[.]8[.]18[.]80,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+ip,139[.]28[.]219[.]30,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+ip,80[.]66[.]72[.]215,esentire-advisory-2026-04,Attacker source IP (Teams IT impersonation)
+email,helpdesk@dpf[.]edu[.]lk,esentire-advisory-2026-04,Sender address (IT impersonation)
+domain,system-clean[.]top,esentire-advisory-2026-04,Disposable sender domain
+domain,helpdock[.]top,esentire-advisory-2026-04,Disposable sender domain
+domain,scanseq[.]top,esentire-advisory-2026-04,Disposable sender domain
+domain,serviceprohub[.]top,esentire-advisory-2026-04,Disposable sender domain
+domain,winncompaniesit[.]onmicrosoft[.]com,esentire-advisory-2026-04,IT impersonation tenant
+domain,itprotectiondepartment[.]onmicrosoft[.]com,esentire-advisory-2026-04,IT impersonation tenant
+domain,infratechopsdesk[.]onmicrosoft[.]com,esentire-advisory-2026-04,IT impersonation tenant
+domain,d385m5skczp5q5[.]cloudfront[.]net,esentire-unc6692-2026-07,Edgecution C2
+domain,d7xpwoah6gdv2[.]cloudfront[.]net,esentire-unc6692-2026-07,Edgecution C2
+domain,d3434apz0x8t7d[.]cloudfront[.]net,esentire-unc6692-2026-07,Edgecution C2
+domain,d2g6dl71gua1qa[.]cloudfront[.]net,esentire-unc6692-2026-07,Edgecution C2
+domain,d1jp293q9tvi92[.]cloudfront[.]net,esentire-unc6692-2026-07,Edgecution C2
+domain,d23l50n6ubud7p[.]cloudfront[.]net,esentire-unc6692-2026-07,Edgecution C2
+domain,d3nh8sl98s2554[.]cloudfront[.]net,esentire-unc6692-2026-07,Edgecution C2
+url,hxxps[://]app5805[.]s3[.]us-east-1[.]amazonaws[.]com/js/patch3265343[.]a,esentire-unc6692-2026-07,Edgecution archive download
+url,hxxps[://]app7570[.]s3[.]us-east-1[.]amazonaws[.]com/js/set36418917[.]a,esentire-unc6692-2026-07,Edgecution archive download
+url,hxxps[://]app7570[.]s3[.]us-east-1[.]amazonaws[.]com/js/set36418917[.]ahk,esentire-unc6692-2026-07,Edgecution stager download
+url,hxxps[://]app7570[.]s3[.]us-east-1[.]amazonaws[.]com/js/set36418917[.]exe,esentire-unc6692-2026-07,AutoHotkey download
+url,hxxps[://]app7040[.]s3[.]us-east-1[.]amazonaws[.]com/patch[.]html,esentire-unc6692-2026-07,Phishing page
+url,hxxps[://]cloud9069[.]s3[.]us-east-1[.]amazonaws[.]com/patch[.]html,esentire-unc6692-2026-07,Phishing page
+url,hxxps[://]cloud3043[.]s3[.]us-east-1[.]amazonaws[.]com/patch[.]html,esentire-unc6692-2026-07,Phishing page
+url,hxxps[://]cloud48949[.]s3[.]us-east-1[.]amazonaws[.]com/patch[.]html,esentire-unc6692-2026-07,Phishing page
+email,internal_it@supportservers[.]onmicrosoft[.]com,esentire-unc6692-2026-07,Teams account (IT impersonation)
+email,corporate@itcyberagent[.]onmicrosoft[.]com,esentire-unc6692-2026-07,Teams account (IT impersonation)
+domain,service-page-25144-30466-outlook[.]s3[.]us-west-2[.]amazonaws[.]com,gtig-unc6692-2026-04,Phishing site and AutoHotkey payload host
+domain,cloudfront-021[.]s3[.]us-west-2[.]amazonaws[.]com,gtig-unc6692-2026-04,SNOWBELT C2
+url,wss[://]sad4w7h913-b4a57f9c36eb[.]herokuapp[.]com/ws,gtig-unc6692-2026-04,SNOWGLAZE WebSocket C2
+domain,service-page-11369-28315-outlook[.]s3[.]us-west-2[.]amazonaws[.]com,gtig-unc6692-2026-04,Upload host

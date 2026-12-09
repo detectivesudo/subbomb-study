@@ -1,0 +1,9 @@
+# Never commit real mail or the local corpus database
+*.eml
+!tests/fixtures/*.eml
+*.mbox
+*.db
+bombing-analysis/
+__pycache__/
+*.pyc
+.DS_Store

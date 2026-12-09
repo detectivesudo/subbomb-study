@@ -1,0 +1,14 @@
+Return-Path: <bounce+1@bounce-eu1.example.net>
+Received: from cdoi01.eu-mx.crsend.com (cdoi01.eu-mx.crsend.com [203.0.113.4])
+	by mx.example.org with ESMTPS; Sat, 11 Jul 2026 20:38:44 +0000
+Authentication-Results: mx.example.org; spf=pass smtp.mailfrom=example.de; dkim=pass header.d=example.de; dmarc=none header.from=example.de
+X-Ip: 198.51.0.0
+From: Beispiel GmbH <info@example.de>
+To: target@example.org
+Subject: Bitte bestätigen Sie Ihre Anmeldung
+Date: Sat, 11 Jul 2026 20:38:44 +0000
+Message-ID: <synthetic-2@example.de>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Synthetischer Test. Bitte bestätigen Sie Ihre Anmeldung.

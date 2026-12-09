@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      # Plain git checkout so this works whether the repo uses SHA-1 or SHA-256 objects.
+      - name: Check out
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+          SHA: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          HASH=$(git -c http.extraheader="$AUTH" ls-remote "$REPO_URL" HEAD | cut -f1)
+          FMT=sha1; [ "${#HASH}" -eq 64 ] && FMT=sha256
+          git init -q --object-format="$FMT" .
+          git -c http.extraheader="$AUTH" fetch -q --depth=1 "$REPO_URL" "$SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Recompute figures
+        run: python analysis/wave_stats.py data/corpus_sanitized.csv
+      - name: IOC cross-reference
+        run: python analysis/ioc_crossref.py data/corpus_sanitized.csv data/published_iocs.csv
