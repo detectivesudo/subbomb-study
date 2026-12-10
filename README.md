@@ -6,6 +6,16 @@ On 11 July 2026 a personal mailbox I control received 16 sign-up and newsletter 
 
 All indicators in this repo are defanged (`[.]`, `hxxps[://]`). No raw emails are published, and the target address is removed.
 
+> **What this demonstrates**
+>
+> - **Email forensics:** parsing raw headers for SPF/DKIM/DMARC, Received chains, DKIM `t=` timing and ESP form-submission fields.
+> - **Tooling:** three stdlib Python tools (triage, corpus builder, pipeline), with tests and CI on Python 3.12 and 3.13.
+> - **Threat intel:** ATT&CK mapping, a Diamond Model summary, an IOC cross-check against 37 published indicators, and ASN-level infrastructure pivoting.
+> - **Reproducibility:** every number in this README is recomputed from the published data, and CI fails if the two drift apart.
+> - **Safe disclosure:** sanitizing that refuses to publish addresses, defanged output everywhere, and hashes of the raw evidence instead of the evidence itself.
+>
+> **ATT&CK:** [T1667 Email Bombing](https://attack.mitre.org/techniques/T1667/) (Impact). ATT&CK notes it can precede [T1566.004 Spearphishing Voice](https://attack.mitre.org/techniques/T1566/004/); no follow-on contact was seen here, so nothing beyond T1667 is mapped.
+
 ## Contents
 
 - [Summary](#summary)
@@ -13,11 +23,14 @@ All indicators in this repo are defanged (`[.]`, `hxxps[://]`). No raw emails ar
 - [Methodology](#methodology)
 - [Timeline](#timeline)
 - [Findings](#findings)
+- [Diamond Model](#diamond-model)
 - [IOC cross-reference](#ioc-cross-reference)
 - [Indicators](#indicators)
 - [Detection and mitigation](#detection-and-mitigation)
 - [Limitations](#limitations)
 - [Tools used and how to reproduce](#tools-used-and-how-to-reproduce)
+- [Sample tool output](#sample-tool-output)
+- [Evidence integrity](#evidence-integrity)
 - [References](#references)
 
 ## Summary
@@ -28,7 +41,7 @@ All indicators in this repo are defanged (`[.]`, `hxxps[://]`). No raw emails ar
 | **Burst** | 16 messages between 20:37:36 and 21:03:45 UTC on 11 July; 7 first contacts in the first 82 seconds |
 | **Evasion** | SPF pass 20/21, DKIM pass 19/21, DMARC pass 15/21. The spam filter caught 1 of 21 |
 | **Spread** | Subjects in 13 languages; 12 of the 16 burst messages were not in English |
-| **Lead** | Two unrelated mail platforms logged a form-submission IP in the same /16 network |
+| **Lead** | Mailchimp logged the form-submitting IP, which sits in AlexHost's network (AS200019, Moldova). A second platform's anonymized value falls in the same /16 but can't be tied to it |
 | **IOC check** | No overlap with 37 published network IOCs for UNC6692 and related IT-impersonation activity |
 
 The wave was small next to published campaigns, but it had every defining trait of subscription bombing: legitimate senders, clean authentication, a machine-paced burst, and a global spread no real person would sign up for in half an hour.
@@ -53,9 +66,29 @@ For scale: Payer and Wüest (EPFL and xorlab) measured 24 campaigns averaging 1,
 4. **Sanitizing.** [`analysis/sanitize_corpus.py`](analysis/sanitize_corpus.py) dropped every column that could identify the mailbox or a person (Message-ID, addresses, display names, Return-Path, subjects, List-Id), defanged all hosts and IPs, and added a manual language reading. The result is [`data/corpus_sanitized.csv`](data/corpus_sanitized.csv).
 5. **Analysis.** Every figure in this README is recomputed by [`analysis/wave_stats.py`](analysis/wave_stats.py), and the test suite fails if the data and the write-up drift apart. Where the automated classifier or language tag was unsure, I read the subject line by hand; those figures are marked as analyst reading.
 
+```mermaid
+flowchart LR
+  A["Raw .eml export<br/>(private)"] --> H["hash_manifest.py<br/>SHA-256 per file"]
+  A --> B["subbomb.py ingest<br/>32-column SQLite corpus"]
+  B --> C["sanitize_corpus.py<br/>drop identifiers, defang"]
+  C --> D[("corpus_sanitized.csv<br/>(published)")]
+  D --> E["wave_stats.py<br/>every README figure"]
+  D --> F["ioc_crossref.py<br/>vs 37 published IOCs"]
+  E --> G{{"CI: tests fail<br/>if figures drift"}}
+  F --> G
+```
+
 ## Timeline
 
 One tight burst, then a thin tail.
+
+```mermaid
+xychart-beta
+  title "11 July burst: messages per 5 minutes (UTC)"
+  x-axis ["20:35", "20:40", "20:45", "20:50", "20:55", "21:00"]
+  y-axis "Messages" 0 --> 8
+  bar [7, 0, 1, 1, 2, 5]
+```
 
 | Hour (UTC) | Messages | Note |
 |---|---|---|
@@ -104,16 +137,29 @@ By analyst reading of subject lines, the 21 messages span 13 languages: English 
 - **Enrolled without confirmation:** 14 of 21 (67%): newsletters, welcomes, promotions, a lead-magnet delivery and a contact-form auto-reply. These forms accepted a third party's address outright.
 - **Unsubscribe support:** only 10 of 21 carried a List-Unsubscribe header, and 9 supported one-click unsubscribe, so cleanup is mostly manual.
 
-### 5. Lead: a shared form-submission network (unverified)
+### 5. Lead: the form-submission IP sits on a Moldovan hosting provider
 
 Two unrelated platforms, Mailchimp's transactional service and CleverReach, logged the IP that submitted their sign-up form:
 
-| Platform | Logged submitter IP | Note |
+| Platform | Logged submitter IP | Origin network |
 |---|---|---|
-| Mailchimp (Mandrill) | `193[.]233[.]203[.]141` | Full precision |
-| CleverReach (DE) | `193[.]233[.]0[.]0` | Looks coarsened to /16, as EU ESPs often do for GDPR |
+| Mailchimp (Mandrill) | `193[.]233[.]203[.]141` | `193[.]233[.]203[.]0/24`, announced by AS200019 (ALEXHOST SRL, Moldova) |
+| CleverReach (DE) | `193[.]233[.]0[.]0` | Coarsened to /16, as EU ESPs often do for GDPR. The real /24 is unknown |
 
-Different exact values, same `193[.]233[.]0[.]0/16`. That is consistent with one operator's network driving at least those two submissions. `subbomb.py attribution` is built to catch exactly this: it clusters full-precision IPs by /24 and falls back to /16 when an ESP has anonymized the value. I have not confirmed who holds that network, so treat it as a lead, not attribution.
+The full-precision submitter is a hosting/VPS address, not a residential or mobile one. That fits a scripted bot or proxy, not a person filling in forms.
+
+**Correction to the first draft.** An earlier version of this write-up treated the shared `193[.]233[.]0[.]0/16` as evidence of one operator behind both submissions. Public BGP data doesn't support that. The /16 is not routed as one block; it is split into smaller prefixes held by different networks (for example, `193[.]233[.]255[.]0/24` is announced by a different AS). The CleverReach value could be AlexHost or an unrelated network in the same /16, so it stays an open lead. `subbomb.py attribution` now labels /16 matches as weak and says to confirm the origin ASN.
+
+### Diamond Model
+
+| Vertex | What the corpus supports |
+|---|---|
+| Adversary | Unknown. No named actor, and no follow-on contact observed |
+| Capability | Automated sign-up form submission across at least 20 third-party forms in 16+ languages ([T1667](https://attack.mitre.org/techniques/T1667/)) |
+| Infrastructure | Submitter `193[.]233[.]203[.]141` on AS200019 (AlexHost, MD); delivery rode entirely on the victims' legitimate ESPs |
+| Victim | One personal mailbox, plus the 20 organizations whose forms were abused |
+
+Inferred motive is unknown. The research in [Background](#background-what-subscription-bombing-is-for) points to cover for account takeover or a help-desk impersonation pretext, but neither was observed.
 
 ### 6. What did not happen
 
@@ -130,7 +176,7 @@ IOCs:   37 network indicators -> esentire-advisory-2026-04 16, esentire-unc6692-
 Result: no overlap (exact, subdomain, or /16 containment)
 ```
 
-That is the expected result. Published IOCs describe the follow-on stage (Teams tenants, C2 hosts, S3 payload buckets, attacker source IPs), while the flood itself rides on innocent third-party senders. The useful pivot is the form-submission network, not the senders. An earlier comparison against IOCs from STXRAT and ZiChatBot campaigns I had tracked also found no overlap; that check was not repeated here.
+That is the expected result. Published IOCs describe the follow-on stage (Teams tenants, C2 hosts, S3 payload buckets, attacker source IPs), while the flood itself rides on innocent third-party senders. The useful pivot is the form-submitting IP and its ASN, not the senders. The /16 containment check is deliberately broad, so a hit there would only be a prompt to look closer. An earlier comparison against IOCs from STXRAT and ZiChatBot campaigns I had tracked also found no overlap; that check was not repeated here.
 
 ## Indicators
 
@@ -139,8 +185,10 @@ These are the only indicators in the corpus that point at the operator rather th
 | Type | Indicator | Context |
 |---|---|---|
 | IPv4 | `193[.]233[.]203[.]141` | Submitted a sign-up form on a Mailchimp-hosted list, 11 Jul 2026 20:38 UTC |
-| IPv4 (coarsened) | `193[.]233[.]0[.]0` | Submitted a sign-up form on a CleverReach-hosted list, 11 Jul 2026 20:38 UTC |
-| CIDR | `193[.]233[.]0[.]0/16` | Network shared by both submissions |
+| ASN | AS200019 | ALEXHOST SRL (Moldova), originates `193[.]233[.]203[.]0/24` |
+| IPv4 (coarsened) | `193[.]233[.]0[.]0` | Submitted a sign-up form on a CleverReach-hosted list, 11 Jul 2026 20:38 UTC. /16 only, so not tied to a specific network |
+
+Don't blocklist the whole /16 on this evidence: it spans multiple unrelated networks.
 
 ## Detection and mitigation
 
@@ -175,10 +223,12 @@ These are the only indicators in the corpus that point at the operator rather th
 - **Small sample.** 21 messages from one mailbox. Campaigns in the research above run to thousands, so this may have been a test, a cheap service, or a partial capture.
 - **Collection completeness unknown.** The corpus holds what was exported; other wave messages may have been missed or deleted.
 - **Heuristic labels.** Message class and language partly rely on manual reading of subjects.
-- **Unverified lead.** Ownership of `193[.]233[.]0[.]0/16` was not confirmed for this write-up, and the CleverReach value is assumed to be a coarsened address rather than a placeholder. To check ownership yourself:
+- **Partly verified lead.** The origin ASN for `193[.]233[.]203[.]141` comes from public BGP data checked in December 2026, not at the time of the wave, and hosting space changes hands. The CleverReach value is assumed to be a coarsened address rather than a placeholder. To recheck (run from research infrastructure, not your home connection):
 
   ```bash
-  whois "$(echo '193[.]233[.]203[.]141' | sed 's/\[\.\]/./g')" | grep -iE 'inetnum|netname|org-name|country|origin'
+  ip=$(echo '193[.]233[.]203[.]141' | sed 's/\[\.\]/./g')
+  whois "$ip" | grep -iE 'inetnum|netname|org-name|country|origin'
+  whois -h whois.cymru.com " -v $ip"   # origin ASN and prefix
   ```
 
 - **Data anomaly.** One row's 19-hour signing-to-delivery delay was not investigated.
@@ -194,6 +244,7 @@ These are the only indicators in the corpus that point at the operator rather th
 | [`analysis/sanitize_corpus.py`](analysis/sanitize_corpus.py) | Strips identifying columns and defangs before anything is published. Refuses to write if an email address survives. |
 | [`analysis/wave_stats.py`](analysis/wave_stats.py) | Recomputes every figure in this README. |
 | [`analysis/ioc_crossref.py`](analysis/ioc_crossref.py) | Published-IOC overlap check (exact, subdomain, /16 containment). |
+| [`analysis/hash_manifest.py`](analysis/hash_manifest.py) | SHA-256 manifest of the raw `.eml` files, and `--verify` to match files against it. No content leaves the machine. |
 | [`docs/indicators.md`](docs/indicators.md) | Reference notes on header indicators behind the triage scoring. |
 
 Everything is Python 3 standard library, with no network calls during ingestion.
@@ -213,6 +264,62 @@ python3 -m unittest discover -s tests -v
 ```
 
 **Safety.** Never open suspect `.eml` files in a mail client; ingest them with the tools. Detonate attachments only in a disposable VM. Treat every URL as live infrastructure: visiting it confirms your address is active.
+
+## Sample tool output
+
+Both runs use the synthetic fixtures in [`tests/fixtures/`](tests/fixtures/) (RFC 5737 documentation IPs, `example` domains), so you can reproduce them exactly.
+
+**Attribution clustering** — one full-precision and one GDPR-coarsened submitter IP:
+
+```
+$ export SUBBOMB_DB=/tmp/demo.db
+$ python3 tools/subbomb.py ingest tests/fixtures/*.eml
+$ python3 tools/subbomb.py attribution
+=== FORM-SUBMISSION IPs (attacker source / proxy) ===
+
+  198[.]51[.]100[.]23  1 sample(s)
+      abused via Mailchimp: example[.]com
+  198[.]51[.]0[.]0     1 sample(s)   <- /16 (last 2 octets zeroed — GDPR anonymized; only network + ASN usable)
+      abused via CleverReach (DE): example[.]de
+
+  --- /16 clusters (survives GDPR anonymization — WEAK: a /16 is usually split across several ASNs) ---
+  198[.]51[.]0[.]0/16:
+      198[.]51[.]0[.]0     (coarsened) abused example[.]de
+      198[.]51[.]100[.]23  abused example[.]com
+      *** 2 distinct submit IPs, 2 unrelated senders, SAME /16. A lead, not attribution: look up the origin ASN of each full-precision IP before calling it one operator. ***
+```
+
+**Single-message triage** (trimmed):
+
+```
+$ python3 tools/eml_triage.py tests/fixtures/01_confirm_mailchimp.eml
+  Verdict     CLEAN — no technical indicators   (score 9/100)
+
+-- Authentication --------------------------------------------------------
+  SPF         pass
+  DKIM        pass(example[.]com)
+  DMARC       pass  policy=p=?
+  Submit IP   198[.]51[.]100[.]23   (who submitted the form <- ATTACKER)
+
+-- Findings --------------------------------------------------------------
+  [~]  [attribution] Form-submission IP 198[.]51[.]100[.]23 logged in Form-Sub. ...
+  [~]  [routing] Single Received hop — direct-to-MX delivery. Common for scripted/bulk senders.
+  [i]  [auth] SPF+DKIM+DMARC all pass. Sender domain is authentic — which does NOT mean the message is safe. ...
+  [i]  [bulk] Looks like a signup confirmation / form autoresponder. If unsolicited and arriving in volume, this is subscription bombing — use subbomb.py to build a corpus.
+```
+
+A clean verdict on a bombing message is the point: every check passes, and only the volume and the form-submission field give it away.
+
+## Evidence integrity
+
+The raw messages stay private, but their hashes can be published. [`analysis/hash_manifest.py`](analysis/hash_manifest.py) writes the SHA-256, size and delivery time of each raw `.eml`, with no addresses or content:
+
+```bash
+python3 analysis/hash_manifest.py ~/mail-export/*.eml > data/evidence_manifest.csv
+python3 analysis/hash_manifest.py --verify data/evidence_manifest.csv ~/mail-export/*.eml
+```
+
+Anyone later given a raw file (an ESP abuse desk, a reviewer) can hash it and match it to a row. A signed release tag pins the manifest, corpus and write-up together at one point in time.
 
 Related work: [CT-log typosquat monitor](https://github.com/detectivesudo/CT-log-typosquat), which watches Certificate Transparency logs for lookalike domains of brands you protect.
 
