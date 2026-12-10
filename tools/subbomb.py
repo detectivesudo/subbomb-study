@@ -552,7 +552,7 @@ def cmd_attribution(args):
                 print(f"      {defang(ip):<20} abused {defang(dom)}")
 
     if shared16:
-        print("\n  --- /16 clusters (survives GDPR anonymization — weaker but still real) ---")
+        print("\n  --- /16 clusters (survives GDPR anonymization — WEAK: a /16 is usually split across several ASNs) ---")
         for n, v in shared16.items():
             print(f"  {defang(n)}:")
             for ip, dom in sorted(v):
@@ -560,15 +560,16 @@ def cmd_attribution(args):
                 print(f"      {defang(ip):<20}{tag} abused {defang(dom)}")
             if n not in shared24:
                 print(f"      *** {len({ip for ip,_ in v})} distinct submit IPs, "
-                      f"{len({d for _,d in v})} unrelated senders, SAME /16 — different ESPs "
-                      f"anonymize differently, but this is consistent with ONE operator's traffic. ***")
+                      f"{len({d for _,d in v})} unrelated senders, SAME /16. A lead, not attribution: "
+                      f"look up the origin ASN of each full-precision IP before calling it one operator. ***")
 
     if not shared24 and not shared16:
         print("\n  No cross-sample clustering yet — each submission IP so far is isolated.")
 
     print("\n  A submit IP (or /24, or /16, or ASN) recurring across UNRELATED abused senders")
     print("  is one operator driving the campaign — your primary pivot. EU ESPs often GDPR-")
-    print("  anonymize these to /16, so a /16 match across different ESPs is still meaningful.\n")
+    print("  anonymize these to /16. Registries delegate space in much smaller blocks, so")
+    print("  confirm a /16 match with the origin ASN (bgp.tools, RIPEstat) before relying on it.\n")
     total = con.execute("SELECT count(*) c FROM messages").fetchone()["c"]
     print(f"  ({len(rows)}/{total} samples exposed a submission IP.)")
 
