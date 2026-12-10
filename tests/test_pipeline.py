@@ -36,6 +36,17 @@ class TestTools(unittest.TestCase):
         self.assertIn("198[.]51[.]0[.]0/16", r.stdout)
         self.assertNotIn("198.51.100.23", r.stdout, "output must stay defanged")
 
+    def test_hash_manifest_roundtrip(self):
+        emls = sorted(FIX.glob("*.eml"))
+        r = run(ROOT / "analysis/hash_manifest.py", *emls)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("@", r.stdout, "manifest must not carry addresses")
+        man = Path(self.tmp.name) / "m.csv"
+        man.write_text(r.stdout, encoding="utf-8")
+        r = run(ROOT / "analysis/hash_manifest.py", "--verify", man, *emls)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn(f"{len(emls)}/{len(emls)} files match", r.stdout)
+
     def test_eml_triage_json(self):
         r = run(ROOT / "tools/eml_triage.py", FIX / "01_confirm_mailchimp.eml", "--json")
         self.assertIn(r.returncode, (0, 1, 2), r.stderr)
